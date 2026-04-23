@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { margin:0; background:#f4ecd8; }
+button {
+ position:fixed; top:10px; left:10px; z-index:10;
+ font-size:16px; padding:8px;
+}
+</style>
+</head>
+<body>
+
+<button onclick="attack()">SALDIR</button>
+<canvas id="c"></canvas>
+
+<script>
+const c = document.getElementById("c");
+const ctx = c.getContext("2d");
+
+c.width = innerWidth;
+c.height = innerHeight;
+
+const size = 40;
+const tile = 18;
+
+let grid = [];
+let selected = new Set();
+let dragging = false;
+
+let playerGold = 0;
+let playerStone = 0;
+
+for (let y=0;y<size;y++){
+ grid[y]=[];
+ for(let x=0;x<size;x++){
+  let r = Math.random();
+  let type="land";
+  if(r<0.1) type="mountain";
+  else if(r<0.2) type="river";
+  else if(r<0.3) type="gold";
+  else if(r<0.4) type="stone";
+
+  grid[y][x]={owner:null,type,castle:false};
+ }
+}
+
+// başlangıç
+for(let y=0;y<10;y++){
+ for(let x=0;x<10;x++){
+  grid[y][x].owner="p";
+  grid[size-1-y][size-1-x].owner="e";
+ }
+}
+
+function draw(){
+ ctx.clearRect(0,0,c.width,c.height);
+
+ for(let y=0;y<size;y++){
+  for(let x=0;x<size;x++){
+   let t = grid[y][x];
+
+   let col="#fff";
+
+   if(t.type=="mountain") col="#777";
+   else if(t.type=="river") col="#4aa3df";
+   else if(t.type=="gold") col="#d4af37";
+   else if(t.type=="stone") col="#999";
+
+   if(t.owner=="p") col="#4a90e2";
+   if(t.owner=="e") col="#e94e4e";
+
+   ctx.fillStyle=col;
+   ctx.fillRect(x*tile,y*tile,tile,tile);
+
+   if(t.castle){
+     ctx.fillStyle="black";
+     ctx.fillRect(x*tile+4,y*tile+4,6,6);
+   }
+
+   if(selected.has(x+","+y)){
+     ctx.strokeStyle="yellow";
+     ctx.strokeRect(x*tile,y*tile,tile,tile);
+   }
+  }
+ }
+}
+
+c.ontouchstart = () => {
+ dragging = true;
+ selected.clear();
+};
+
+c.ontouchmove = (e) => {
+ if(!dragging) return;
+
+ let r = c.getBoundingClientRect();
+ let t = e.touches[0];
+
+ let x = Math.floor((t.clientX - r.left)/tile);
+ let y = Math.floor((t.clientY - r.top)/tile);
+
+ if(x>=0 && y>=0 && x<size && y<size){
+   if(grid[y][x].type !== "mountain"){
+     selected.add(x+","+y);
+   }
+ }
+
+ draw();
+};
+
+c.ontouchend = () => dragging=false;
+
+function rollDice(){
+ let faces = ["+2","-2","0","soldier","gold","stone"];
+ return faces[Math.floor(Math.random()*faces.length)];
+}
+
+function attack(){
+ let risk = selected.size;
+ if(!risk) return;
+
+ let bonus = 0;
+
+ selected.forEach(s=>{
+  let [x,y]=s.split(",").map(Number);
+  let t = grid[y][x];
+
+  if(t.type=="river") bonus -=1;
+  if(t.castle) bonus +=2;
+ });
+
+ let dice = rollDice();
+
+ if(dice=="+2") bonus+=2;
+ if(dice=="-2") bonus-=2;
+ if(dice=="gold") playerGold++;
+ if(dice=="stone") playerStone++;
+
+ let win = (Math.random()+bonus*0.1) > 0.5;
+
+ if(win){
+  selected.forEach(s=>{
+   let [x,y]=s.split(",").map(Number);
+   grid[y][x].owner="p";
+
+   if(grid[y][x].type=="gold") playerGold++;
+   if(grid[y][x].type=="stone") playerStone++;
+  });
+  alert("Kazandın +" + risk + " | zar:"+dice);
+}else{
+ let lost=0;
+ for(let y=0;y<size && lost<risk;y++){
+  for(let x=0;x<size && lost<risk;x++){
+   if(grid[y][x].owner=="p"){
+    grid[y][x].owner=null;
+    lost++;
+   }
+  }
+ }
+ alert("Kaybettin -" + risk + " | zar:"+dice);
+}
+
+selected.clear();
+draw();
+}
+
+// kale kurma (çift tap)
+c.ondblclick = (e)=>{
+ let r = c.getBoundingClientRect();
+ let x = Math.floor((e.clientX - r.left)/tile);
+ let y = Math.floor((e.clientY - r.top)/tile);
+
+ let t = grid[y][x];
+
+ if(t.owner=="p" && playerStone>=2){
+   t.castle=true;
+   playerStone-=2;
+   alert("Kale kuruldu");
+ }
+ draw();
+};
+
+draw();
+</script>
+</body>
+</html>
